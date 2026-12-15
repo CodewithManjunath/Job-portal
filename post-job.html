@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Post a Job - Mini Job Portal</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<nav class="navbar">
+    <a href="/recruiter-dashboard.html" class="brand">Career<span>Bridge</span></a>
+    <div class="nav-links" id="navLinks"></div>
+</nav>
+
+<main class="container" style="max-width: 680px;">
+    <div class="card">
+        <div class="card-header">
+            <h2>Post a New Job Opening</h2>
+            <a href="/recruiter-dashboard.html" class="btn btn-outline btn-sm">&larr; Back</a>
+        </div>
+        <div id="alertBox" class="alert"></div>
+        <form id="postJobForm">
+            <div class="form-group">
+                <label for="title">Job Title *</label>
+                <input type="text" id="title" class="form-control" placeholder="e.g. Junior Java Backend Developer" minlength="3" maxlength="150" required>
+            </div>
+            <div class="form-group">
+                <label for="location">Job Location *</label>
+                <input type="text" id="location" class="form-control" placeholder="e.g. Bengaluru, Karnataka" minlength="2" maxlength="100" required>
+            </div>
+            <div class="form-group">
+                <label for="skills">Required Skills (comma-separated) *</label>
+                <input type="text" id="skills" class="form-control" placeholder="e.g. Java 17, Spring Boot, MySQL, REST APIs" minlength="2" maxlength="500" required>
+            </div>
+            <div class="form-group">
+                <label for="description">Job Description *</label>
+                <textarea id="description" class="form-control" placeholder="Describe responsibilities, eligibility, and package details..." minlength="10" maxlength="2000" required></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Publish Job</button>
+        </form>
+    </div>
+</main>
+
+<footer>Mini Job Portal &bull; HKBK College of Engineering (1BCS302)</footer>
+
+<script src="/js/api.js"></script>
+<script src="/js/auth.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', async () => {
+        await Auth.requireRole('RECRUITER');
+    });
+
+    document.getElementById('postJobForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearAlert('alertBox');
+
+        const payload = {
+            title: document.getElementById('title').value.trim(),
+            location: document.getElementById('location').value.trim(),
+            skills: document.getElementById('skills').value.trim(),
+            description: document.getElementById('description').value.trim()
+        };
+
+        if (payload.title.length < 3 || payload.description.length < 10) {
+            showAlert('alertBox', 'Please provide a descriptive title and at least 10 characters in the description.');
+            return;
+        }
+
+        try {
+            const res = await API.post('/api/recruiter/jobs', payload);
+            showAlert('alertBox', res.message, 'success');
+            document.getElementById('postJobForm').reset();
+            setTimeout(() => window.location.href = '/recruiter-dashboard.html', 1200);
+        } catch (err) {
+            showAlert('alertBox', err.message, 'error');
+        }
+    });
+</script>
+</body>
+</html>

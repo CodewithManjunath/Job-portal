@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Job Seeker Dashboard - Mini Job Portal</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<nav class="navbar">
+    <a href="/jobs.html" class="brand">Career<span>Bridge</span></a>
+    <div class="nav-links" id="navLinks"></div>
+</nav>
+
+<main class="container">
+    <div id="alertBox" class="alert"></div>
+
+    <div class="grid-2">
+        <div class="card">
+            <div class="card-header">
+                <h2>My Profile Details</h2>
+                <a href="/jobs.html" class="btn btn-primary btn-sm">Browse Jobs &rarr;</a>
+            </div>
+            <form id="profileForm">
+                <div class="form-group">
+                    <label for="phone">Phone Number *</label>
+                    <input type="tel" id="phone" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label for="education">Education</label>
+                    <input type="text" id="education" class="form-control" placeholder="e.g. B.E. Computer Science, HKBKCE">
+                </div>
+                <div class="form-group">
+                    <label for="skills">Key Skills (comma-separated)</label>
+                    <input type="text" id="skills" class="form-control" placeholder="e.g. Java, Spring Boot, MySQL, JavaScript">
+                </div>
+                <button type="submit" class="btn btn-primary">Save Profile</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <h2>Resume (PDF Only, Max 2 MB)</h2>
+            </div>
+            <p id="resumeStatus" style="margin-bottom:1rem; color:var(--text-muted);">Checking resume status...</p>
+            <div id="resumeViewBox" style="margin-bottom:1.25rem; display:none;">
+                <a id="viewResumeLink" href="#" target="_blank" class="btn btn-outline btn-sm">View Uploaded PDF Resume</a>
+            </div>
+            <form id="resumeForm">
+                <div class="form-group">
+                    <label for="resumeFile">Select PDF File</label>
+                    <input type="file" id="resumeFile" class="form-control" accept="application/pdf,.pdf" required>
+                </div>
+                <button type="submit" class="btn btn-success">Upload / Replace Resume</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2>My Job Applications</h2>
+        </div>
+        <div class="table-responsive">
+            <table>
+                <thead>
+                <tr>
+                    <th>Job Title</th>
+                    <th>Company</th>
+                    <th>Location</th>
+                    <th>Applied Date</th>
+                    <th>Status</th>
+                </tr>
+                </thead>
+                <tbody id="applicationsBody">
+                <tr><td colspan="5" class="empty-state">Loading your applications...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+
+<footer>Mini Job Portal &bull; HKBK College of Engineering (1BCS302)</footer>
+
+<script src="/js/api.js"></script>
+<script src="/js/auth.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', async () => {
+        const user = await Auth.requireRole('JOB_SEEKER');
+        if (!user) return;
+        await loadProfile();
+        await loadApplications();
+    });
+
+    async function loadProfile() {
+        try {
+            const profile = await API.get('/api/seeker/profile');
+            document.getElementById('phone').value = profile.phone || '';
+            document.getElementById('education').value = profile.education || '';
+            document.getElementById('skills').value = profile.skills || '';
+
+            const statusEl = document.getElementById('resumeStatus');
+            const viewBox = document.getElementById('resumeViewBox');
+            if (profile.resumePath) {
+                statusEl.textContent = 'A PDF resume is currently attached to your profile.';
+                statusEl.style.color = 'var(--success)';
+                viewBox.style.display = 'block';
+                document.getElementById('viewResumeLink').href = `/api/seeker/resume/${profile.id}`;
+            } else {
+                statusEl.textContent = 'No resume uploaded yet. Upload a PDF to improve your chances.';
+                viewBox.style.display = 'none';
+            }
+        } catch (err) {
+            showAlert('alertBox', err.message, 'error');
+        }
+    }
+
+    async function loadApplications() {
+        const tbody = document.getElementById('applicationsBody');
+        try {
+            const apps = await API.get('/api/seeker/applications');
+            if (!apps || apps.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="empty-state">You have not applied to any jobs yet.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = apps.map(app => `
+                <tr>
+                    <td><a href="/job-details.html?id=${app.job.id}" style="font-weight:600; color:var(--primary); text-decoration:none;">${escapeHtml(app.job.title)}</a></td>
+                    <td>${escapeHtml(app.job.recruiter.companyName)}</td>
+                    <td>${escapeHtml(app.job.location)}</td>
+                    <td>${escapeHtml(app.appliedDate)}</td>
+                    <td><span class="badge badge-${app.status.toLowerCase()}">${escapeHtml(app.status)}</span></td>
+                </tr>
+            `).join('');
+        } catch (err) {
+            tbody.innerHTML = `<tr><td colspan="5" class="empty-state">${escapeHtml(err.message)}</td></tr>`;
+        }
+    }
+
+    document.getElementById('profileForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearAlert('alertBox');
+        const payload = {
+            phone: document.getElementById('phone').value.trim(),
+            education: document.getElementById('education').value.trim(),
+            skills: document.getElementById('skills').value.trim()
+        };
+        if (!payload.phone) {
+            showAlert('alertBox', 'Phone number is required.');
+            return;
+        }
+        try {
+            const res = await API.put('/api/seeker/profile', payload);
+            showAlert('alertBox', res.message, 'success');
+        } catch (err) {
+            showAlert('alertBox', err.message, 'error');
+        }
+    });
+
+    document.getElementById('resumeForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearAlert('alertBox');
+        const fileInput = document.getElementById('resumeFile');
+        const file = fileInput.files[0];
+
+        if (!file) {
+            showAlert('alertBox', 'Please select a PDF file.');
+            return;
+        }
+        if (!file.name.toLowerCase().endsWith('.pdf') || file.type !== 'application/pdf') {
+            showAlert('alertBox', 'Only PDF files are accepted.');
+            return;
+        }
+        if (file.size > 2 * 1024 * 1024) {
+            showAlert('alertBox', 'File size must not exceed 2 MB.');
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('file', file);
+
+        try {
+            const res = await API.post('/api/seeker/resume', formData);
+            showAlert('alertBox', res.message, 'success');
+            fileInput.value = '';
+            await loadProfile();
+        } catch (err) {
+            showAlert('alertBox', err.message, 'error');
+        }
+    });
+</script>
+</body>
+</html>

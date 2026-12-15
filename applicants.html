@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Job Applicants - Mini Job Portal</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<nav class="navbar">
+    <a href="/recruiter-dashboard.html" class="brand">Career<span>Bridge</span></a>
+    <div class="nav-links" id="navLinks"></div>
+</nav>
+
+<main class="container">
+    <div id="alertBox" class="alert"></div>
+
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h2 id="jobHeading">Applicants</h2>
+                <p style="color:var(--text-muted); font-size:0.9rem;">Review candidate profiles, view PDF resumes, and update selection status.</p>
+            </div>
+            <a href="/recruiter-dashboard.html" class="btn btn-outline btn-sm">&larr; Back to My Jobs</a>
+        </div>
+
+        <div class="table-responsive">
+            <table>
+                <thead>
+                <tr>
+                    <th>Candidate Name</th>
+                    <th>Email &amp; Phone</th>
+                    <th>Education &amp; Skills</th>
+                    <th>Resume</th>
+                    <th>Applied Date</th>
+                    <th>Status</th>
+                    <th>Decision</th>
+                </tr>
+                </thead>
+                <tbody id="applicantsBody">
+                <tr><td colspan="7" class="empty-state">Loading applicants...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+
+<footer>Mini Job Portal &bull; HKBK College of Engineering (1BCS302)</footer>
+
+<script src="/js/api.js"></script>
+<script src="/js/auth.js"></script>
+<script>
+    const params = new URLSearchParams(window.location.search);
+    const jobId = params.get('jobId');
+    const jobTitle = params.get('title');
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        const user = await Auth.requireRole('RECRUITER');
+        if (!user) return;
+
+        if (jobTitle) {
+            document.getElementById('jobHeading').textContent = `Applicants for: ${jobTitle}`;
+        }
+        if (!jobId) {
+            showAlert('alertBox', 'Missing jobId parameter.', 'error');
+            return;
+        }
+        await loadApplicants();
+    });
+
+    async function loadApplicants() {
+        const tbody = document.getElementById('applicantsBody');
+        try {
+            const apps = await API.get(`/api/recruiter/jobs/${jobId}/applicants`);
+            if (!apps || apps.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="empty-state">No applications received for this job yet.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = apps.map(app => {
+                const seeker = app.seeker;
+                const user = seeker.user;
+                const resumeCell = seeker.resumePath
+                    ? `<a href="/api/seeker/resume/${seeker.id}" target="_blank" class="btn btn-outline btn-sm">View PDF</a>`
+                    : `<span style="color:var(--text-muted); font-size:0.85rem;">Not uploaded</span>`;
+
+                return `
+                    <tr>
+                        <td style="font-weight:600;">${escapeHtml(user.name)}</td>
+                        <td>
+                            <div>${escapeHtml(user.email)}</div>
+                            <div style="color:var(--text-muted); font-size:0.85rem;">${escapeHtml(seeker.phone)}</div>
+                        </td>
+                        <td>
+                            <div><strong>Edu:</strong> ${escapeHtml(seeker.education || 'N/A')}</div>
+                            <div style="color:var(--text-muted); font-size:0.85rem;"><strong>Skills:</strong> ${escapeHtml(seeker.skills || 'N/A')}</div>
+                        </td>
+                        <td>${resumeCell}</td>
+                        <td>${escapeHtml(app.appliedDate)}</td>
+                        <td><span class="badge badge-${app.status.toLowerCase()}">${escapeHtml(app.status)}</span></td>
+                        <td>
+                            <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+                                <button onclick="changeStatus(${app.id}, 'SHORTLISTED')" class="btn btn-success btn-sm">Shortlist</button>
+                                <button onclick="changeStatus(${app.id}, 'REJECTED')" class="btn btn-danger btn-sm">Reject</button>
+                                <button onclick="changeStatus(${app.id}, 'APPLIED')" class="btn btn-outline btn-sm">Reset</button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        } catch (err) {
+            showAlert('alertBox', err.message, 'error');
+            tbody.innerHTML = `<tr><td colspan="7" class="empty-state">${escapeHtml(err.message)}</td></tr>`;
+        }
+    }
+
+    async function changeStatus(applicationId, status) {
+        clearAlert('alertBox');
+        try {
+            const res = await API.put(`/api/recruiter/applications/${applicationId}/status`, { status });
+            showAlert('alertBox', res.message, 'success');
+            await loadApplicants();
+        } catch (err) {
+            showAlert('alertBox', err.message, 'error');
+        }
+    }
+</script>
+</body>
+</html>

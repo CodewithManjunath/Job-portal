@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Console - Mini Job Portal</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<nav class="navbar">
+    <a href="/admin-dashboard.html" class="brand">Career<span>Bridge</span> Admin</a>
+    <div class="nav-links" id="navLinks"></div>
+</nav>
+
+<main class="container">
+    <div id="alertBox" class="alert"></div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2>Registered Job Seekers &amp; Recruiters</h2>
+        </div>
+        <div class="table-responsive">
+            <table>
+                <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Role</th>
+                    <th>Account Status</th>
+                    <th>Action</th>
+                </tr>
+                </thead>
+                <tbody id="usersBody">
+                <tr><td colspan="6" class="empty-state">Loading users...</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div id="usersPagination" class="pagination"></div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2>All Job Postings</h2>
+        </div>
+        <div class="table-responsive">
+            <table>
+                <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Title</th>
+                    <th>Company</th>
+                    <th>Location</th>
+                    <th>Posted Date</th>
+                    <th>Status</th>
+                    <th>Moderation</th>
+                </tr>
+                </thead>
+                <tbody id="adminJobsBody">
+                <tr><td colspan="7" class="empty-state">Loading jobs...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+
+<footer>Mini Job Portal &bull; HKBK College of Engineering (1BCS302)</footer>
+
+<script src="/js/api.js"></script>
+<script src="/js/auth.js"></script>
+<script>
+    let currentUserPage = 0;
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        const user = await Auth.requireRole('ADMIN');
+        if (!user) return;
+        await loadUsers(0);
+        await loadAllJobs();
+    });
+
+    async function loadUsers(page) {
+        currentUserPage = page;
+        const tbody = document.getElementById('usersBody');
+        const pagination = document.getElementById('usersPagination');
+        try {
+            const data = await API.get(`/api/admin/users?page=${page}&size=10`);
+            if (!data.content || data.content.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="empty-state">No registered job seekers or recruiters found.</td></tr>';
+                pagination.innerHTML = '';
+                return;
+            }
+            tbody.innerHTML = data.content.map(u => `
+                <tr>
+                    <td>${u.id}</td>
+                    <td style="font-weight:600;">${escapeHtml(u.name)}</td>
+                    <td>${escapeHtml(u.email)}</td>
+                    <td><span class="skill-tag">${escapeHtml(u.role)}</span></td>
+                    <td>
+                        <span class="badge ${u.active ? 'badge-active' : 'badge-inactive'}">
+                            ${u.active ? 'ACTIVE' : 'DEACTIVATED'}
+                        </span>
+                    </td>
+                    <td>
+                        ${u.active
+                            ? `<button onclick="toggleUser(${u.id}, false)" class="btn btn-danger btn-sm">Deactivate</button>`
+                            : `<button onclick="toggleUser(${u.id}, true)" class="btn btn-success btn-sm">Activate</button>`
+                        }
+                    </td>
+                </tr>
+            `).join('');
+
+            pagination.innerHTML = `
+                <button class="btn btn-outline btn-sm" ${data.first ? 'disabled' : ''} onclick="loadUsers(${data.number - 1})">&larr; Previous</button>
+                <span style="font-size:0.9rem; color:var(--text-muted);">Page ${data.number + 1} of ${data.totalPages}</span>
+                <button class="btn btn-outline btn-sm" ${data.last ? 'disabled' : ''} onclick="loadUsers(${data.number + 1})">Next &rarr;</button>
+            `;
+        } catch (err) {
+            showAlert('alertBox', err.message, 'error');
+        }
+    }
+
+    async function toggleUser(userId, active) {
+        clearAlert('alertBox');
+        try {
+            const res = await API.put(`/api/admin/users/${userId}/active`, { active });
+            showAlert('alertBox', res.message, 'success');
+            await loadUsers(currentUserPage);
+        } catch (err) {
+            showAlert('alertBox', err.message, 'error');
+        }
+    }
+
+    async function loadAllJobs() {
+        const tbody = document.getElementById('adminJobsBody');
+        try {
+            const jobs = await API.get('/api/admin/jobs');
+            if (!jobs || jobs.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="empty-state">No jobs posted on the platform.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = jobs.map(j => `
+                <tr>
+                    <td>${j.id}</td>
+                    <td style="font-weight:600;">${escapeHtml(j.title)}</td>
+                    <td>${escapeHtml(j.recruiter.companyName)}</td>
+                    <td>${escapeHtml(j.location)}</td>
+                    <td>${escapeHtml(j.postedDate)}</td>
+                    <td><span class="badge badge-${j.status.toLowerCase()}">${escapeHtml(j.status)}</span></td>
+                    <td>
+                        <button onclick="deleteJob(${j.id})" class="btn btn-danger btn-sm">Delete Job</button>
+                    </td>
+                </tr>
+            `).join('');
+        } catch (err) {
+            showAlert('alertBox', err.message, 'error');
+        }
+    }
+
+    async function deleteJob(jobId) {
+        if (!confirm('Are you sure you want to delete this job and all of its applications?')) {
+            return;
+        }
+        clearAlert('alertBox');
+        try {
+            const res = await API.delete(`/api/admin/jobs/${jobId}`);
+            showAlert('alertBox', res.message, 'success');
+            await loadAllJobs();
+        } catch (err) {
+            showAlert('alertBox', err.message, 'error');
+        }
+    }
+</script>
+</body>
+</html>

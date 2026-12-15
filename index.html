@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mini Job Portal - HKBKCE (1BCS302)</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<nav class="navbar">
+    <a href="/index.html" class="brand">Career<span>Bridge</span></a>
+    <div class="nav-links" id="navLinks"></div>
+</nav>
+
+<main class="container">
+    <section class="hero">
+        <h1>Launch Your Next Career Move</h1>
+        <p>Connect directly with verified recruiters, showcase your resume, and discover curated software &amp; engineering opportunities.</p>
+        <div class="hero-actions" id="heroActions">
+            <a href="/register-seeker.html" class="btn btn-white">Register as Job Seeker</a>
+            <a href="/register-recruiter.html" class="btn btn-outline" style="color:#fff; border-color:rgba(255,255,255,0.6);">Hire Talent (Recruiter)</a>
+            <a href="/login.html" class="btn btn-outline" style="color:#fff; border-color:rgba(255,255,255,0.6);">Sign In</a>
+        </div>
+    </section>
+
+    <section class="grid-3">
+        <div class="card">
+            <h3>For Job Seekers</h3>
+            <p style="color:var(--text-muted); margin-top:0.5rem;">Build your technical profile, upload your PDF resume securely, search jobs by skill or city, and track application statuses in real time.</p>
+        </div>
+        <div class="card">
+            <h3>For Recruiters</h3>
+            <p style="color:var(--text-muted); margin-top:0.5rem;">Create your company profile, publish open positions, review candidate resumes directly in your browser, and shortlist top talent.</p>
+        </div>
+        <div class="card">
+            <h3>Role-Based Security</h3>
+            <p style="color:var(--text-muted); margin-top:0.5rem;">Built on Spring Boot 3, Spring Security, and MySQL 8 with server-side RBAC, BCrypt encryption, and protected document streaming.</p>
+        </div>
+    </section>
+</main>
+
+<footer>
+    Mini Job Portal &bull; HKBK College of Engineering &bull; Course 1BCS302 Java OOP Mini-Project
+</footer>
+
+<script src="/js/api.js"></script>
+<script src="/js/auth.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', async () => {
+        const user = await Auth.getSessionUser();
+        Auth.renderNavbar(user);
+        if (user) {
+            const heroActions = document.getElementById('heroActions');
+            heroActions.innerHTML = `<button onclick="Auth.redirectToDashboard('${user.role}')" class="btn btn-white">Go to My Dashboard &rarr;</button>`;
+        }
+    });
+</script>
+</body>
+</html>

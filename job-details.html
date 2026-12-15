@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Job Details - Mini Job Portal</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<nav class="navbar">
+    <a href="/jobs.html" class="brand">Career<span>Bridge</span></a>
+    <div class="nav-links" id="navLinks"></div>
+</nav>
+
+<main class="container" style="max-width: 820px;">
+    <div style="margin-bottom:1rem;">
+        <a href="/jobs.html" style="text-decoration:none; color:var(--primary); font-weight:600;">&larr; Back to All Jobs</a>
+    </div>
+
+    <div id="alertBox" class="alert"></div>
+
+    <div class="card" id="jobDetailsCard">
+        <p class="empty-state">Loading job details...</p>
+    </div>
+</main>
+
+<footer>Mini Job Portal &bull; HKBK College of Engineering (1BCS302)</footer>
+
+<script src="/js/api.js"></script>
+<script src="/js/auth.js"></script>
+<script>
+    const params = new URLSearchParams(window.location.search);
+    const jobId = params.get('id');
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        const user = await Auth.requireRole('JOB_SEEKER');
+        if (!user) return;
+
+        if (!jobId) {
+            showAlert('alertBox', 'No job ID specified.', 'error');
+            return;
+        }
+        await loadJobDetails();
+    });
+
+    async function loadJobDetails() {
+        const card = document.getElementById('jobDetailsCard');
+        try {
+            const job = await API.get(`/api/jobs/${jobId}`);
+            const skillTags = (job.skills || '').split(',')
+                .map(s => `<span class="skill-tag">${escapeHtml(s.trim())}</span>`)
+                .join('');
+
+            card.innerHTML = `
+                <div class="card-header">
+                    <div>
+                        <h1 style="font-size:1.6rem; color:var(--secondary);">${escapeHtml(job.title)}</h1>
+                        <div class="job-company" style="font-size:1.05rem; margin-top:0.25rem;">${escapeHtml(job.recruiter.companyName)}</div>
+                    </div>
+                    <span class="badge badge-${job.status.toLowerCase()}">${escapeHtml(job.status)}</span>
+                </div>
+
+                <div class="job-meta" style="font-size:0.95rem; margin-bottom:1.25rem;">
+                    <span><strong>Location:</strong> ${escapeHtml(job.location)}</span>
+                    <span><strong>Posted Date:</strong> ${escapeHtml(job.postedDate)}</span>
+                    <span><strong>Recruiter Contact:</strong> ${escapeHtml(job.recruiter.contact)}</span>
+                </div>
+
+                <div style="margin-bottom:1.5rem;">
+                    <h3 style="margin-bottom:0.5rem;">Required Skills</h3>
+                    <div class="skills-row">${skillTags}</div>
+                </div>
+
+                <div style="margin-bottom:1.75rem;">
+                    <h3 style="margin-bottom:0.5rem;">Job Description</h3>
+                    <p style="white-space:pre-line; color:var(--text-main);">${escapeHtml(job.description)}</p>
+                </div>
+
+                ${job.recruiter.description ? `
+                <div style="background:#f8fafc; padding:1rem; border-radius:8px; margin-bottom:1.75rem;">
+                    <h4 style="margin-bottom:0.35rem;">About ${escapeHtml(job.recruiter.companyName)}</h4>
+                    <p style="font-size:0.92rem; color:var(--text-muted);">${escapeHtml(job.recruiter.description)}</p>
+                </div>` : ''}
+
+                <button id="applyBtn" onclick="applyNow()" class="btn btn-primary" ${job.status !== 'OPEN' ? 'disabled' : ''}>
+                    ${job.status === 'OPEN' ? 'Apply for This Position' : 'Position Closed'}
+                </button>
+            `;
+        } catch (err) {
+            card.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`;
+        }
+    }
+
+    async function applyNow() {
+        clearAlert('alertBox');
+        const btn = document.getElementById('applyBtn');
+        btn.disabled = true;
+        try {
+            const res = await API.post(`/api/jobs/${jobId}/apply`);
+            showAlert('alertBox', res.message, 'success');
+            btn.textContent = 'Applied';
+        } catch (err) {
+            showAlert('alertBox', err.message, 'error');
+            btn.disabled = false;
+        }
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recruiter Registration - Mini Job Portal</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<nav class="navbar">
+    <a href="/index.html" class="brand">Career<span>Bridge</span></a>
+    <div class="nav-links" id="navLinks"></div>
+</nav>
+
+<main class="container auth-container" style="max-width: 540px;">
+    <div class="card">
+        <div class="card-header">
+            <h2>Register as Recruiter</h2>
+        </div>
+        <div id="alertBox" class="alert"></div>
+        <form id="recruiterRegisterForm">
+            <div class="form-group">
+                <label for="name">Recruiter Full Name</label>
+                <input type="text" id="name" class="form-control" placeholder="e.g. Rohan Verma" required>
+            </div>
+            <div class="form-group">
+                <label for="email">Work Email Address</label>
+                <input type="email" id="email" class="form-control" placeholder="rohan@techcorp.com" required>
+            </div>
+            <div class="form-group">
+                <label for="companyName">Company Name</label>
+                <input type="text" id="companyName" class="form-control" placeholder="e.g. TechCorp Solutions Pvt Ltd" required>
+            </div>
+            <div class="form-group">
+                <label for="contact">Company Contact (Phone / HR Email)</label>
+                <input type="text" id="contact" class="form-control" placeholder="+91 80 41234567" required>
+            </div>
+            <div class="form-group">
+                <label for="description">Company Description</label>
+                <textarea id="description" class="form-control" placeholder="Brief overview of your organization..."></textarea>
+            </div>
+            <div class="form-group">
+                <label for="password">Password (min 8 characters)</label>
+                <input type="password" id="password" class="form-control" minlength="8" required>
+            </div>
+            <div class="form-group">
+                <label for="confirmPassword">Confirm Password</label>
+                <input type="password" id="confirmPassword" class="form-control" minlength="8" required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Create Recruiter Account</button>
+        </form>
+        <p style="margin-top:1.25rem; text-align:center; font-size:0.9rem; color:var(--text-muted);">
+            Already registered? <a href="/login.html">Sign In</a>
+        </p>
+    </div>
+</main>
+
+<footer>Mini Job Portal &bull; HKBK College of Engineering (1BCS302)</footer>
+
+<script src="/js/api.js"></script>
+<script src="/js/auth.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', () => Auth.renderNavbar(null));
+
+    document.getElementById('recruiterRegisterForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearAlert('alertBox');
+
+        const payload = {
+            name: document.getElementById('name').value.trim(),
+            email: document.getElementById('email').value.trim(),
+            companyName: document.getElementById('companyName').value.trim(),
+            contact: document.getElementById('contact').value.trim(),
+            description: document.getElementById('description').value.trim(),
+            password: document.getElementById('password').value,
+            confirmPassword: document.getElementById('confirmPassword').value
+        };
+
+        if (payload.password.length < 8) {
+            showAlert('alertBox', 'Password must be at least 8 characters long.');
+            return;
+        }
+        if (payload.password !== payload.confirmPassword) {
+            showAlert('alertBox', 'Passwords do not match.');
+            return;
+        }
+
+        try {
+            const res = await API.post('/api/auth/register/recruiter', payload);
+            showAlert('alertBox', res.message, 'success');
+            document.getElementById('recruiterRegisterForm').reset();
+            setTimeout(() => window.location.href = '/login.html', 1500);
+        } catch (err) {
+            showAlert('alertBox', err.message, 'error');
+        }
+    });
+</script>
+</body>
+</html>

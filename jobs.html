@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Browse Jobs - Mini Job Portal</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<nav class="navbar">
+    <a href="/jobs.html" class="brand">Career<span>Bridge</span></a>
+    <div class="nav-links" id="navLinks"></div>
+</nav>
+
+<main class="container">
+    <div style="margin-bottom:1.5rem;">
+        <h1 style="font-size:1.75rem; color:var(--secondary);">Explore Open Opportunities</h1>
+        <p style="color:var(--text-muted);">Search by job title, technical skills, or city.</p>
+    </div>
+
+    <form id="searchForm" class="search-bar">
+        <input type="text" id="keywordInput" class="form-control" placeholder="Keyword (e.g. Java, Spring Boot, Backend)">
+        <input type="text" id="locationInput" class="form-control" placeholder="Location (e.g. Bengaluru, Remote)">
+        <button type="submit" class="btn btn-primary">Search Jobs</button>
+    </form>
+
+    <div id="alertBox" class="alert"></div>
+    <div id="jobsGrid" class="grid-3"></div>
+    <div id="paginationControls" class="pagination"></div>
+</main>
+
+<footer>Mini Job Portal &bull; HKBK College of Engineering (1BCS302)</footer>
+
+<script src="/js/api.js"></script>
+<script src="/js/auth.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', async () => {
+        const user = await Auth.requireRole('JOB_SEEKER');
+        if (!user) return;
+        await fetchJobs(0);
+    });
+
+    document.getElementById('searchForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await fetchJobs(0);
+    });
+
+    async function fetchJobs(page) {
+        const keyword = encodeURIComponent(document.getElementById('keywordInput').value.trim());
+        const location = encodeURIComponent(document.getElementById('locationInput').value.trim());
+        const grid = document.getElementById('jobsGrid');
+        const pagination = document.getElementById('paginationControls');
+
+        try {
+            const data = await API.get(`/api/jobs/search?keyword=${keyword}&location=${location}&page=${page}`);
+            if (!data.content || data.content.length === 0) {
+                grid.innerHTML = `<div class="card empty-state" style="grid-column: 1 / -1;"><h3>No matching jobs found</h3><p>Try adjusting your keyword or location filters.</p></div>`;
+                pagination.innerHTML = '';
+                return;
+            }
+
+            grid.innerHTML = data.content.map(job => {
+                const skillTags = (job.skills || '').split(',')
+                    .map(s => `<span class="skill-tag">${escapeHtml(s.trim())}</span>`)
+                    .join('');
+                return `
+                    <div class="job-card">
+                        <div>
+                            <div class="job-title">${escapeHtml(job.title)}</div>
+                            <div class="job-company">${escapeHtml(job.recruiter.companyName)}</div>
+                            <div class="job-meta">
+                                <span>&#128205; ${escapeHtml(job.location)}</span>
+                                <span>&#128197; ${escapeHtml(job.postedDate)}</span>
+                            </div>
+                            <div class="skills-row">${skillTags}</div>
+                        </div>
+                        <a href="/job-details.html?id=${job.id}" class="btn btn-primary btn-block">View &amp; Apply</a>
+                    </div>
+                `;
+            }).join('');
+
+            pagination.innerHTML = `
+                <button class="btn btn-outline btn-sm" ${data.first ? 'disabled' : ''} onclick="fetchJobs(${data.number - 1})">&larr; Previous</button>
+                <span style="font-size:0.9rem; color:var(--text-muted);">Page ${data.number + 1} of ${data.totalPages}</span>
+                <button class="btn btn-outline btn-sm" ${data.last ? 'disabled' : ''} onclick="fetchJobs(${data.number + 1})">Next &rarr;</button>
+            `;
+        } catch (err) {
+            showAlert('alertBox', err.message, 'error');
+        }
+    }
+</script>
+</body>
+</html>
